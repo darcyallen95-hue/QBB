@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='0.2.0', KEY='qbb.local.v1';
+const VERSION='0.2.1', KEY='qbb.local.v1';
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -7,7 +7,7 @@ const dateText=()=>new Date().toLocaleDateString('en-AU',{weekday:'long',day:'nu
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const templates={daily:['What is on my mind?','What went well today?','What would I like to let go of?'],gratitude:['Three things I am grateful for','A moment I want to remember','Something I am looking forward to'],mindful:['What can I notice around me?','How does my body feel?','What can I give my full attention to?'],wellness:['How is my energy today?','What does my body need?','One kind thing I can do for myself'],life:['What matters most right now?','What feels out of balance?','One small change I can make'],goals:['What am I working towards?','My next achievable step','What could get in my way?'],discovery:['When do I feel most like myself?','What am I learning about myself?','What would I like to explore?'],weekly:['What worked this week?','What drained my energy?','My priorities for next week'],blank:['My thoughts']};
 const defaults=[['daily','Daily Journal','✎','sand'],['gratitude','Gratitude Journal','☀','sage'],['mindful','Mindfulness Journal','❋','lilac'],['wellness','Wellness Journal','♡','pink'],['life','Life Journal','◷','blue'],['goals','Goals Journal','✧','sand'],['discovery','Self-Discovery','⌁','sage']].map(([id,name,symbol,colour])=>({id,name,symbol,colour,template:id}));
-const fresh=()=>({journals:defaults.map(x=>({...x})),entries:[],drafts:{},moods:{},seeds:0,rewards:{},plants:[],challenges:[],games:{},meditations:[],habits:[]});
+const fresh=()=>({journals:defaults.map(x=>({...x})),entries:[],drafts:{},favouriteThoughts:[],moods:{},seeds:0,rewards:{},plants:[],challenges:[],games:{},meditations:[],habits:[]});
 let data=fresh(),storageOK=true;try{const raw=localStorage.getItem(KEY);if(raw)data={...fresh(),...JSON.parse(raw)};}catch(e){storageOK=false;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(e){storageOK=false;toast('Could not save to this device. Export a backup.');return false;}}
 let toastTimer;function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',3300);}
@@ -25,8 +25,115 @@ function dayIndex(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(
 function seededShuffle(list,seed){const a=[...list];let s=seed>>>0;for(let i=a.length-1;i>0;i--){s=(Math.imul(1664525,s)+1013904223)>>>0;const j=s%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 function stopMeditation(){stopNarration();stopAmbient();clearInterval(medTimer);clearTimeout(medTimeout);medTimer=null;medTimeout=null;session=null;}
 function go(p){stopMeditation();clearTimeout(matchTimer);matchState=null;page=p;render();window.scrollTo(0,0);}
-function render(){ $('#nav').innerHTML=navItems.map(([id,s,n])=>`<button data-go="${id}" ${page===id?'aria-current="page"':''}><span aria-hidden="true">${s}</span>${n}</button>`).join('');({today:todayView,journals:journalsView,meditate:meditateView,play:playView,garden:gardenView,settings:settingsView,challenges:challengeView}[page]||todayView)();}
-function todayView(){const quotes=['You can build a life that feels like your own.','Small steps are still steps.','Make a little room for what matters.','You do not have to earn your rest.','There is no deadline for becoming yourself.'];const m=data.moods[day()];main.innerHTML=`<div class="eyebrow">${dateText()}</div><h1>A little better, a little more you.</h1><div class="card sage"><div class="eyebrow">A thought for today</div><h2>${quotes[dayIndex()%quotes.length]}</h2><p>One small moment for yourself is enough.</p></div>${storageOK?'':'<div class="card pink">Device storage is unavailable. Export any entries before closing.</div>'}<div class="card"><h2>How are you feeling?</h2><div class="row moods">${moods.map((x,i)=>`<button aria-label="${moodNames[i]}" aria-pressed="${m===i}" class="${m===i?'selected':''}" data-mood="${i}">${x}</button>`).join('')}</div><p class="muted">${m===undefined?'Check in without judgement.':'Today: '+moodNames[m]}</p></div><div class="card sand"><div class="eyebrow">Your growth journey</div><h2>100 Things to Do to Find Yourself Again</h2><p>${data.challenges.length} of 100 completed</p><div class="progress"><div style="width:${Math.min(data.challenges.length,100)}%"></div></div><button class="primary wide" data-go="challenges">Explore the journey</button></div><div class="grid"><button class="cover sage" data-go="journals"><span class="symbol">✎</span><strong>Reflect</strong><small>Open your journals</small></button><button class="cover blue" data-go="meditate"><span class="symbol">◉</span><strong>Find calm</strong><small>Take a mindful break</small></button><button class="cover lilac" data-go="play"><span class="symbol">✧</span><strong>The Daily Pause</strong><small>Play today's puzzle</small></button><button class="cover sand" data-go="garden"><span class="symbol">❋</span><strong>Your garden</strong><small>${data.seeds} seeds to plant</small></button></div>`;}
+function render(){ $('#nav').innerHTML=navItems.map(([id,s,n])=>`<button data-go="${id}" ${page===id?'aria-current="page"':''}><span aria-hidden="true">${s}</span>${n}</button>`).join('');({today:todayView,journals:journalsView,meditate:meditateView,play:playView,garden:gardenView,settings:settingsView,challenges:challengeView,thoughts:favouriteThoughtsView}[page]||todayView)();}
+const dailyThoughts=Object.freeze([
+ "You can build a life that feels like your own.",
+ "Make room for plans that excite you, not just obligations you need to finish.",
+ "Confidence can begin with keeping one small promise to yourself.",
+ "An ordinary Tuesday can hold something worth remembering.",
+ "Rest belongs in your life, not at the end of your to-do list.",
+ "Some of your best decisions will make sense only to you.",
+ "Try being a beginner at something without apologising for it.",
+ "Notice the people who make you feel more like yourself.",
+ "Make one choice today that your future self might appreciate.",
+ "You are allowed to enjoy the life you are still figuring out.",
+ "Being busy is not the same as spending time well.",
+ "Give your curiosity a little more room than your fear.",
+ "A boundary can be kind without being negotiable.",
+ "Your interests deserve time on the calendar too.",
+ "Let a good moment be good without asking how long it will last.",
+ "Not every useful day needs to feel productive.",
+ "Look for evidence of growth in the things you handle differently.",
+ "Make a memory instead of waiting for a special occasion.",
+ "Being understood by everyone is not a requirement for living well.",
+ "Give yourself credit for the things that have become easier.",
+ "Start with the version of the plan you can actually manage.",
+ "An honest conversation can be more valuable than a perfect response.",
+ "Choose a pace that leaves you enough energy to enjoy the journey.",
+ "Something can matter deeply even when nobody else notices.",
+ "Let your home contain reminders of the things you love.",
+ "Your goals can change as you discover what matters to you.",
+ "A small act of courage is still worth celebrating.",
+ "Spend a little time doing something with no audience.",
+ "Listen to what your enthusiasm is telling you.",
+ "Good company does not require you to perform.",
+ "Take the photograph, even if the day seems ordinary.",
+ "You can care about someone without agreeing to everything.",
+ "Make your next step specific enough to begin.",
+ "Appreciate a comfort you usually take for granted.",
+ "Give yourself permission to have interests that lead nowhere profitable.",
+ "Be curious about the person you are becoming, not just the person you were.",
+ "Leave a little room in your day for the unexpected.",
+ "A thoughtful no can make space for a meaningful yes.",
+ "Notice when you feel at ease rather than merely accomplished.",
+ "Do one thing slowly enough to enjoy it.",
+ "Your life deserves attention while it is happening.",
+ "Practice asking for what you need before you reach exhaustion.",
+ "Let your definition of success include how your days feel.",
+ "A familiar routine can make room for a new adventure.",
+ "You can be ambitious and still enjoy a quiet afternoon.",
+ "Choose one unfinished thing that is worth returning to.",
+ "Give a compliment you would genuinely mean.",
+ "Build a routine that works on your ordinary days, not just your best ones.",
+ "Make time for a conversation that isn't about getting something done.",
+ "An unfamiliar path is allowed to feel unfamiliar.",
+ "Treat your free time as something worth planning thoughtfully.",
+ "Learn to recognise progress that does not come with applause.",
+ "Take an interest in something outside your usual world.",
+ "Be willing to revise a decision when you learn something new.",
+ "Let yourself look forward to something small.",
+ "Your attention is a resource; spend some of it on what you love.",
+ "You do not need to turn every experience into a lesson.",
+ "Choose a goal that feels meaningful when nobody is watching.",
+ "Find one thing you can simplify rather than endure.",
+ "Allow a good friendship to be ordinary, comfortable and real.",
+ "Make space for the activities that leave you feeling refreshed.",
+ "You can appreciate what you have and still imagine something different.",
+ "Write down a thought you would otherwise forget.",
+ "An imperfect beginning gives you something to learn from.",
+ "Say thank you for a kindness while it is still fresh in your mind.",
+ "Pay attention to the difference between wanting something and wanting approval.",
+ "Give yourself a quiet moment before making your next commitment.",
+ "Let tomorrow's plans include something you enjoy today.",
+ "The things you value deserve more than leftover time.",
+ "Try measuring progress by what you can do now that once felt difficult.",
+ "Make your surroundings a little kinder to the person who lives there.",
+ "Take a chance on a new experience without demanding that it change your life.",
+ "Your interests are allowed to evolve without an explanation.",
+ "A good day can be simple rather than extraordinary.",
+ "Be specific when you celebrate yourself; the details matter.",
+ "Give a difficult task a small, realistic starting point.",
+ "Notice the difference between familiar and genuinely fulfilling.",
+ "Enjoy something today without turning it into a reward.",
+ "Make room for friendships that feel mutual.",
+ "Your next chapter does not need to resemble anyone else's.",
+ "Choose a habit that supports your life rather than consuming it.",
+ "Spend a few minutes noticing what is working.",
+ "Let yourself enjoy the anticipation, not just the event.",
+ "Keep a little space for questions that do not need immediate answers.",
+ "One useful decision can be enough for today.",
+ "Look for opportunities to create, not only opportunities to consume.",
+ "Give the people you love your attention as well as your time.",
+ "Remember that a change of mind can reflect a change in understanding.",
+ "Make a small plan that turns a wish into an experience.",
+ "Let your hobbies be a place to play rather than prove yourself.",
+ "Your calendar can reflect your values, not only your responsibilities.",
+ "Notice which commitments leave you feeling glad you said yes.",
+ "Leave time to enjoy what you have worked for.",
+ "Ask yourself what would make this season of life more memorable.",
+ "Choose a conversation over another hour of scrolling when it feels right.",
+ "Give yourself the freedom to be interested in something unexpected.",
+ "Make a little ritual out of a moment you already enjoy.",
+ "Consider what you would keep doing even without a measurable result.",
+ "Let the way you live reflect what you say matters.",
+ "Tomorrow is another opportunity to make a life you enjoy living."
+]);
+let thoughtOffset=0,thoughtDay='';
+function currentThought(){const today=day();if(thoughtDay!==today){thoughtDay=today;thoughtOffset=0;}return (dayIndex()+thoughtOffset)%dailyThoughts.length;}
+function thoughtCard(){const i=currentThought(),saved=(data.favouriteThoughts||[]).includes(i);return `<div class="card sage"><div class="eyebrow">${thoughtOffset?'Another thought for you':'A thought for today'}</div><h2>${esc(dailyThoughts[i])}</h2><div class="row"><button id="nextThought" type="button">↻ Another thought</button><button id="saveThought" type="button" aria-pressed="${saved}" aria-label="${saved?'Remove from favourites':'Save to favourites'}">${saved?'♥ Saved':'♡ Save'}</button></div><button id="viewThoughts" type="button" class="flat wide">My favourite thoughts (${(data.favouriteThoughts||[]).length})</button>${thoughtOffset?'<button id="dailyThought" type="button" class="flat wide">Return to today’s thought</button>':''}</div>`;}
+function bindThoughts(){const section=$('#thoughtSection');if(!section)return;function repaint(){section.innerHTML=thoughtCard();bindThoughts();}$('#nextThought').onclick=()=>{thoughtOffset=(thoughtOffset+1)%dailyThoughts.length;repaint();};if($('#dailyThought'))$('#dailyThought').onclick=()=>{thoughtOffset=0;repaint();};$('#saveThought').onclick=()=>{const i=currentThought(),prev=(data.favouriteThoughts||[]).slice();data.favouriteThoughts=prev.includes(i)?prev.filter(x=>x!==i):[...prev,i];if(!save())data.favouriteThoughts=prev;repaint();};$('#viewThoughts').onclick=()=>go('thoughts');}
+function favouriteThoughtsView(){const ids=(data.favouriteThoughts||[]).filter(i=>Number.isInteger(i)&&i>=0&&i<dailyThoughts.length);main.innerHTML='<button class="flat" data-go="today">‹ Today</button><div class="eyebrow">Your little reminders</div><h1>Favourite thoughts.</h1><p>Keep the words that speak to you.</p>'+ (ids.length?ids.map(i=>'<div class="card sage"><h2>'+esc(dailyThoughts[i])+'</h2><button type="button" data-remove-thought="'+i+'">Remove favourite</button></div>').join(''):'<div class="card"><p>Save a thought from Today to start your collection.</p></div>');main.querySelectorAll('[data-remove-thought]').forEach(btn=>btn.onclick=()=>{const prev=data.favouriteThoughts.slice();data.favouriteThoughts=prev.filter(i=>i!==Number(btn.dataset.removeThought));if(!save())data.favouriteThoughts=prev;favouriteThoughtsView();});}
+function todayView(){const m=data.moods[day()];main.innerHTML=`<div class="eyebrow">${dateText()}</div><h1>A little better, a little more you.</h1><div id="thoughtSection">${thoughtCard()}</div>${storageOK?'':'<div class="card pink">Device storage is unavailable. Export any entries before closing.</div>'}<div class="card"><h2>How are you feeling?</h2><div class="row moods">${moods.map((x,i)=>`<button aria-label="${moodNames[i]}" aria-pressed="${m===i}" class="${m===i?'selected':''}" data-mood="${i}">${x}</button>`).join('')}</div><p class="muted">${m===undefined?'Check in without judgement.':'Today: '+moodNames[m]}</p></div><div class="card sand"><div class="eyebrow">Your growth journey</div><h2>100 Things to Do to Find Yourself Again</h2><p>${data.challenges.length} of 100 completed</p><div class="progress"><div style="width:${Math.min(data.challenges.length,100)}%"></div></div><button class="primary wide" data-go="challenges">Explore the journey</button></div><div class="grid"><button class="cover sage" data-go="journals"><span class="symbol">✎</span><strong>Reflect</strong><small>Open your journals</small></button><button class="cover blue" data-go="meditate"><span class="symbol">◉</span><strong>Find calm</strong><small>Take a mindful break</small></button><button class="cover lilac" data-go="play"><span class="symbol">✧</span><strong>The Daily Pause</strong><small>Play today's puzzle</small></button><button class="cover sand" data-go="garden"><span class="symbol">❋</span><strong>Your garden</strong><small>${data.seeds} seeds to plant</small></button></div>`;bindThoughts();}
 function journalsView(){if(!canAccess('journals'))return;main.innerHTML=`<div class="eyebrow">Your personal library</div><h1>My journals.</h1><p>A little space for every part of you.</p><div class="grid">${data.journals.map(j=>`<button class="cover journal-cover ${colours.includes(j.colour)?j.colour:'sage'}" data-journal="${esc(j.id)}"><span class="symbol">${esc(j.symbol)}</span><strong>${esc(j.name)}</strong><small>${esc((journalInfo[j.template]||journalInfo.daily)[0])} · ${data.entries.filter(e=>e.journal===j.id).length} entries${journalDrafts()[entryDraftKey(j.id)]?' · Draft':''}</small></button>`).join('')}<button class="cover" data-new-journal><span class="symbol">＋</span><strong>Create a journal</strong><small>Make it your own</small></button></div><div class="card"><h2>Recent reflections</h2>${[...data.entries].sort((a,b)=>b.updated-a.updated).slice(0,5).map(e=>`<button class="wide flat" data-entry="${esc(e.id)}">${esc(e.title||'Untitled reflection')}<br><small>${esc(e.date)}</small></button>`).join('')||'<p class="muted">Your memories will appear here.</p>'}</div>`;}
 function journalView(id){const j=data.journals.find(x=>x.id===id);if(!j)return journalsView();main.innerHTML=`<button class="flat" data-go="journals">‹ My journals</button><div class="card ${esc(j.colour)}"><div class="eyebrow">Your personal journal</div><h1>${esc(j.name)}</h1><button class="primary wide" data-write="${esc(id)}">${journalDrafts()[entryDraftKey(id)]?'Continue draft':'Write a new page'}</button><button class="wide" data-edit-journal="${esc(id)}">Customise cover</button></div><h2>Your pages</h2><label for="journalSearch">Search your reflections</label><input id="journalSearch" type="search" placeholder="Search words or dates…"><div id="journalPages">${data.entries.filter(e=>e.journal===id).sort((a,b)=>b.updated-a.updated).map(e=>`<div class="card"><button class="flat" data-entry="${esc(e.id)}"><h3>${esc(e.title||'Untitled reflection')}</h3><small>${esc(e.date)}</small></button><p>${esc(Object.values(e.answers||{}).filter(Boolean).join(' ').slice(0,100))}</p>${journalDrafts()[entryDraftKey(id,e.id)]?'<small>Unsaved changes · draft saved</small>':''}</div>`).join('')||'<p class="muted">A fresh page awaits.</p>'}</div>`;$('#journalSearch').oninput=()=>{const q=$('#journalSearch').value.toLowerCase();$('#journalPages').querySelectorAll('.card').forEach(c=>{c.hidden=!c.textContent.toLowerCase().includes(q);});};}
 function journalEditor(id){const j=data.journals.find(x=>x.id===id);main.innerHTML=`<button class="flat" data-go="journals">‹ My journals</button><h1>${j?'Customise':'Create a journal'}</h1><form id="journalForm" class="card"><label for="jname">Journal name</label><input id="jname" maxlength="50" required value="${esc(j?.name||'')}"><label for="jcolour">Cover colour</label><select id="jcolour">${colours.map(x=>`<option ${j?.colour===x?'selected':''}>${x}</option>`).join('')}</select><label for="jsymbol">Cover symbol</label><input id="jsymbol" maxlength="8" value="${esc(j?.symbol||'✧')}"><label for="jtemplate">Default page style</label><select id="jtemplate">${Object.keys(templates).map(x=>`<option value="${x}" ${j?.template===x?'selected':''}>${x}</option>`).join('')}</select><button class="primary wide">Save journal</button></form>`;$('#journalForm').onsubmit=e=>{e.preventDefault();const val={id:j?.id||uid(),name:$('#jname').value.trim(),colour:$('#jcolour').value,symbol:$('#jsymbol').value||'✧',template:$('#jtemplate').value};if(!val.name)return;if(j)Object.assign(j,val);else data.journals.push(val);save();journalView(val.id);};}
